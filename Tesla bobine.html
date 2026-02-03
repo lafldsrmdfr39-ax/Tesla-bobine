@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Análisis Técnico: La Bobina de Tesla</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Google Fonts for Academic Look -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    
+    <!-- Chosen Palette: Lab Neutral (Slate/Indigo) - Professional, Academic, High Contrast -->
+    <!-- Application Structure Plan: 
+         1. Dashboard Layout: Sidebar for navigation, Main Content Area for dynamic modules.
+         2. Modules:
+            - Overview: Definition and historical context.
+            - Anatomy (Interactive): CSS-drawn diagram where users click parts to see specs (Subsystems).
+            - Physics (Simulation): Explanation of Resonance + Interactive Frequency Chart.
+            - Construction (Guide): Step-by-step timeline for assembly.
+            - Safety: Critical constraints.
+         3. Rationale: Facilitates non-linear exploration. The teacher can jump to "Components" or "Physics" depending on the lesson focus. 
+    -->
+
+    <!-- Visualization & Content Choices:
+         - Anatomy Diagram: Pure CSS/HTML shapes (Divs with borders/gradients) to represent the coil, spark gap, and capacitor. No SVG.
+         - Resonance Chart: Chart.js Line chart showing the Q-factor/Resonance curve. Interactive sliders to "tune" the circuit.
+         - Assembly Timeline: Vertical list with interactive checkpoints.
+         - Justification: Provides visual feedback on abstract concepts like "Resonance" and concrete visualization of the device structure without using external images.
+    -->
+    
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc; /* Slate 50 */
+            color: #1e293b; /* Slate 800 */
+        }
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 700px;
+            height: 350px;
+            margin: 0 auto;
+        }
+        
+        /* CSS Drawing of Tesla Coil for Anatomy Section */
+        .coil-schematic {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-end;
+            height: 400px;
+            position: relative;
+        }
+        
+        .part-toroid {
+            width: 160px;
+            height: 60px;
+            background: linear-gradient(90deg, #94a3b8 0%, #cbd5e1 50%, #94a3b8 100%);
+            border-radius: 100px;
+            cursor: pointer;
+            border: 2px solid #64748b;
+            z-index: 10;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .part-toroid:hover, .part-toroid.active {
+            transform: scale(1.05);
+            box-shadow: 0 0 15px rgba(99, 102, 241, 0.6);
+            border-color: #4f46e5;
+        }
+
+        .part-secondary {
+            width: 60px;
+            height: 200px;
+            background: repeating-linear-gradient(
+                0deg,
+                #b45309,
+                #b45309 2px,
+                #d97706 3px,
+                #d97706 4px
+            );
+            border-left: 2px solid #78350f;
+            border-right: 2px solid #78350f;
+            cursor: pointer;
+            margin-top: -10px;
+            z-index: 5;
+            transition: transform 0.2s;
+        }
+        .part-secondary:hover, .part-secondary.active {
+            border-color: #4f46e5;
+            box-shadow: 0 0 10px rgba(99, 102, 241, 0.4);
+        }
+
+        .part-primary-base {
+            position: relative;
+            width: 220px;
+            height: 80px;
+            margin-top: -40px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .part-primary-coil {
+            position: absolute;
+            bottom: 10px;
+            width: 180px;
+            height: 60px;
+            border-radius: 50%;
+            border: 6px solid #e2e8f0;
+            border-top: 6px solid #475569;
+            border-bottom: 6px solid #475569;
+            transform: rotateX(60deg);
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .part-primary-coil:hover, .part-primary-coil.active {
+            border-color: #4f46e5;
+            box-shadow: 0 0 10px rgba(99, 102, 241, 0.4);
+        }
+
+        .part-electronics {
+            margin-top: 20px;
+            display: flex;
+            gap: 10px;
+        }
+
+        .component-box {
+            width: 60px;
+            height: 40px;
+            background-color: #e2e8f0;
+            border: 2px solid #64748b;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.7rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .component-box:hover, .component-box.active {
+            background-color: #e0e7ff;
+            border-color: #4f46e5;
+            color: #4338ca;
+        }
+
+        /* Spark simulation */
+        .spark {
+            position: absolute;
+            top: -30px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 2px;
+            height: 40px;
+            background: #a5b4fc;
+            box-shadow: 0 0 10px #6366f1, 0 0 20px #818cf8;
+            opacity: 0;
+            pointer-events: none;
+        }
+        .animate-spark {
+            animation: flash 0.2s infinite;
+        }
+        @keyframes flash {
+            0% { opacity: 0; height: 10px; }
+            50% { opacity: 1; height: 60px; transform: translateX(-50%) rotate(5deg); }
+            100% { opacity: 0; height: 10px; }
+        }
+
+        .nav-item.active {
+            background-color: #e0e7ff; /* Indigo 100 */
+            color: #4338ca; /* Indigo 700 */
+            border-left: 4px solid #4338ca;
+        }
+
+        /* Custom scrollbar for better feel */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8; 
+        }
+    </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden">
+
+    <!-- Header -->
+    <header class="bg-white border-b border-slate-200 p-4 flex justify-between items-center shadow-sm z-10">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 bg-indigo-600 rounded-lg flex items-center justify-center text-white font-bold text-xl">T</div>
+            <div>
+                <h1 class="text-xl font-bold text-slate-800">Bobina de Tesla</h1>
+                <p class="text-xs text-slate-500 uppercase tracking-wide">Informe Técnico Académico</p>
+            </div>
+        </div>
+        <div class="text-right hidden sm:block">
+            <p class="text-sm font-medium text-slate-600">Física Electromagnética</p>
+            <p class="text-xs text-slate-400">Modelo Resonante LC</p>
+        </div>
+    </header>
+
+    <!-- Main Layout -->
+    <div class="flex flex-1 overflow-hidden">
+        
+        <!-- Sidebar Navigation -->
+        <nav class="w-64 bg-white border-r border-slate-200 flex-shrink-0 flex flex-col overflow-y-auto hidden md:flex">
+            <div class="p-4">
+                <p class="text-xs font-semibold text-slate-400 uppercase mb-2">Secciones</p>
+                <ul class="space-y-1">
+                    <li><button onclick="navTo('overview')" id="nav-overview" class="nav-item w-full text-left px-4 py-3 rounded-md text-sm font-medium text-slate-600 hover:bg-slate-50 transition-colors active">1. Definición y Principios</button></li>
+                    <li><button onclick="navTo('anatomy')" id="nav-anatomy" class="nav-item w-full text-left px-4 py-3 rounded-md text-sm font-medium text-slate-600 hover:bg-slate-50 transition-colors">2. Anatomía del Sistema</button></li>
+                    <li><button onclick="navTo('physics')" id="nav-physics" class="nav-item w-full text-left px-4 py-3 rounded-md text-sm font-medium text-slate-600 hover:bg-slate-50 transition-colors">3. Física de Resonancia</button></li>
+                    <li><button onclick="navTo('construction')" id="nav-construction" class="nav-item w-full text-left px-4 py-3 rounded-md text-sm font-medium text-slate-600 hover:bg-slate-50 transition-colors">4. Ensamblaje y Construcción</button></li>
+                    <li><button onclick="navTo('safety')" id="nav-safety" class="nav-item w-full text-left px-4 py-3 rounded-md text-sm font-medium text-slate-600 hover:bg-slate-50 transition-colors">5. Protocolos de Seguridad</button></li>
+                </ul>
+            </div>
+            <div class="mt-auto p-4 bg-slate-50 border-t border-slate-200">
+                <div class="text-xs text-slate-500">
+                    <p class="font-bold">Estado del Sistema:</p>
+                    <p id="system-status">En espera</p>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Mobile Nav Toggle (Visible only on small screens) -->
+        <div class="md:hidden fixed bottom-4 right-4 z-50">
+            <button onclick="toggleMobileMenu()" class="bg-indigo-600 text-white p-3 rounded-full shadow-lg">
+                <span class="text-xl">☰</span>
+            </button>
+        </div>
+
+        <!-- Mobile Menu Overlay -->
+        <div id="mobile-menu" class="fixed inset-0 bg-slate-900 bg-opacity-90 z-40 hidden flex flex-col justify-center items-center text-white space-y-6">
+            <button onclick="navTo('overview'); toggleMobileMenu()" class="text-xl font-medium">1. Definición</button>
+            <button onclick="navTo('anatomy'); toggleMobileMenu()" class="text-xl font-medium">2. Anatomía</button>
+            <button onclick="navTo('physics'); toggleMobileMenu()" class="text-xl font-medium">3. Física</button>
+            <button onclick="navTo('construction'); toggleMobileMenu()" class="text-xl font-medium">4. Construcción</button>
+            <button onclick="navTo('safety'); toggleMobileMenu()" class="text-xl font-medium">5. Seguridad</button>
+            <button onclick="toggleMobileMenu()" class="text-sm text-slate-400 mt-8">Cerrar</button>
+        </div>
+
+        <!-- Content Area -->
+        <main class="flex-1 overflow-y-auto p-4 md:p-8 relative">
+            
+            <!-- SECTION 1: OVERVIEW -->
+            <section id="view-overview" class="max-w-4xl mx-auto space-y-6 animate-fade-in">
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+                    <h2 class="text-2xl font-bold text-slate-800 mb-4">Introducción Técnica</h2>
+                    <p class="text-slate-600 leading-relaxed mb-4">
+                        La bobina de Tesla es un <span class="font-semibold text-indigo-700">transformador resonante de alta frecuencia</span> con núcleo de aire. A diferencia de los transformadores de potencia convencionales que buscan una transferencia eficiente de energía mediante un acoplamiento magnético estrecho, la bobina de Tesla utiliza un acoplamiento débil y el fenómeno de la resonancia eléctrica para generar tensiones que pueden alcanzar el orden de los millones de voltios.
+                    </p>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6">
+                        <div class="bg-slate-50 p-4 rounded-lg border border-slate-200">
+                            <h3 class="font-bold text-slate-700 mb-2">Propósito Original</h3>
+                            <p class="text-sm text-slate-600">Diseñada por Nikola Tesla (~1891) para experimentar con iluminación inalámbrica, transmisión de energía y fenómenos de alta frecuencia.</p>
+                        </div>
+                        <div class="bg-slate-50 p-4 rounded-lg border border-slate-200">
+                            <h3 class="font-bold text-slate-700 mb-2">Principio Clave</h3>
+                            <p class="text-sm text-slate-600">Acumulación de energía en un circuito resonante (tanque) y transferencia rápida a un circuito secundario sintonizado a la misma frecuencia.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-indigo-50 p-6 rounded-xl border border-indigo-100">
+                    <h3 class="text-lg font-bold text-indigo-900 mb-3">Diferencias Estructurales</h3>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm text-left text-slate-600">
+                            <thead class="text-xs text-indigo-700 uppercase bg-indigo-100">
+                                <tr>
+                                    <th class="px-4 py-2 rounded-l-md">Parámetro</th>
+                                    <th class="px-4 py-2">Transformador Común</th>
+                                    <th class="px-4 py-2 rounded-r-md">Bobina de Tesla</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr class="border-b border-indigo-100">
+                                    <td class="px-4 py-3 font-medium">Núcleo</td>
+                                    <td class="px-4 py-3">Hierro / Ferrita (Magnético)</td>
+                                    <td class="px-4 py-3">Aire (No magnético)</td>
+                                </tr>
+                                <tr class="border-b border-indigo-100">
+                                    <td class="px-4 py-3 font-medium">Frecuencia</td>
+                                    <td class="px-4 py-3">Baja (50/60 Hz)</td>
+                                    <td class="px-4 py-3">Alta (Radiofrecuencia, kHz)</td>
+                                </tr>
+                                <tr class="border-b border-indigo-100">
+                                    <td class="px-4 py-3 font-medium">Acoplamiento</td>
+                                    <td class="px-4 py-3">Fuerte (k ≈ 1)</td>
+                                    <td class="px-4 py-3">Débil (k ≈ 0.1 - 0.2)</td>
+                                </tr>
+                                <tr>
+                                    <td class="px-4 py-3 font-medium">Salida</td>
+                                    <td class="px-4 py-3">Corriente constante, Voltaje fijo</td>
+                                    <td class="px-4 py-3">Pulsos de Voltaje extremo</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SECTION 2: ANATOMY -->
+            <section id="view-anatomy" class="hidden max-w-5xl mx-auto h-full flex flex-col md:flex-row gap-6">
+                <!-- Interactive Diagram Column -->
+                <div class="flex-1 bg-white p-6 rounded-xl shadow-sm border border-slate-200 flex flex-col">
+                    <h2 class="text-xl font-bold text-slate-800 mb-2">Diagrama Interactivo</h2>
+                    <p class="text-sm text-slate-500 mb-8">Haga clic en los componentes para ver su análisis técnico.</p>
+                    
+                    <div class="flex-1 flex items-center justify-center bg-slate-50 rounded-lg border border-slate-100 relative overflow-hidden">
+                        <!-- CSS Tesla Coil -->
+                        <div class="coil-schematic">
+                            <div class="spark" id="visual-spark"></div>
+                            <!-- Toroid -->
+                            <div class="part-toroid" onclick="selectComponent('toroid')" title="Toroide (Capacitor Superior)"></div>
+                            <!-- Secondary Coil -->
+                            <div class="part-secondary" onclick="selectComponent('secondary')" title="Bobina Secundaria"></div>
+                            <!-- Primary Base Area -->
+                            <div class="part-primary-base">
+                                <!-- Primary Coil -->
+                                <div class="part-primary-coil" onclick="selectComponent('primary')" title="Bobina Primaria"></div>
+                            </div>
+                            <!-- Electronics Base -->
+                            <div class="part-electronics">
+                                <div class="component-box" onclick="selectComponent('sparkgap')">SG</div>
+                                <div class="component-box" onclick="selectComponent('cap')">CAP</div>
+                                <div class="component-box" onclick="selectComponent('hv')">HV</div>
+                            </div>
+                            <div class="w-full h-4 bg-slate-800 mt-2 rounded-sm" title="Tierra Física"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Detail Panel Column -->
+                <div class="w-full md:w-80 bg-white p-6 rounded-xl shadow-sm border border-slate-200 flex flex-col">
+                    <h3 class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-4">Especificaciones del Componente</h3>
+                    
+                    <div id="detail-content">
+                        <!-- Default State -->
+                        <div class="text-center py-10 opacity-50">
+                            <div class="text-4xl mb-2">👆</div>
+                            <p>Seleccione un componente del diagrama para visualizar sus datos técnicos.</p>
+                        </div>
+                    </div>
+
+                    <div id="detail-hv" class="hidden component-detail">
+                        <h4 class="text-lg font-bold text-indigo-600 mb-2">Transformador HV</h4>
+                        <p class="text-sm text-slate-600 mb-4">Fuente de alimentación inicial del sistema.</p>
+                        <ul class="text-sm space-y-2 text-slate-700">
+                            <li>• <strong>Voltaje:</strong> 5kV - 15kV AC.</li>
+                            <li>• <strong>Corriente:</strong> 30mA - 120mA (Limitada).</li>
+                            <li>• <strong>Función:</strong> Cargar el capacitor primario.</li>
+                        </ul>
+                    </div>
+
+                    <div id="detail-cap" class="hidden component-detail">
+                        <h4 class="text-lg font-bold text-indigo-600 mb-2">Capacitor Primario</h4>
+                        <p class="text-sm text-slate-600 mb-4">Almacén de energía de alto voltaje.</p>
+                        <ul class="text-sm space-y-2 text-slate-700">
+                            <li>• <strong>Material:</strong> Polipropileno (MMC) o Cerámica.</li>
+                            <li>• <strong>Requisito:</strong> Bajo ESR, alta tolerancia a pulsos.</li>
+                            <li>• <strong>Función:</strong> Crear circuito oscilante con el primario.</li>
+                        </ul>
+                    </div>
+
+                    <div id="detail-sparkgap" class="hidden component-detail">
+                        <h4 class="text-lg font-bold text-indigo-600 mb-2">Explosor (Spark Gap)</h4>
+                        <p class="text-sm text-slate-600 mb-4">Interruptor de umbral de voltaje.</p>
+                        <ul class="text-sm space-y-2 text-slate-700">
+                            <li>• <strong>Tipo:</strong> Estático o Rotatorio.</li>
+                            <li>• <strong>Acción:</strong> Cierra el circuito cuando el aire se ioniza.</li>
+                            <li>• <strong>Crítico:</strong> Requiere ventilación (quenching).</li>
+                        </ul>
+                    </div>
+
+                    <div id="detail-primary" class="hidden component-detail">
+                        <h4 class="text-lg font-bold text-indigo-600 mb-2">Bobina Primaria</h4>
+                        <p class="text-sm text-slate-600 mb-4">Inductor de baja inductancia y alta corriente.</p>
+                        <ul class="text-sm space-y-2 text-slate-700">
+                            <li>• <strong>Geometría:</strong> Plana (Arquímedes) o Cónica.</li>
+                            <li>• <strong>Material:</strong> Tubo de cobre (1/4" - 3/8").</li>
+                            <li>• <strong>Vueltas:</strong> Pocas (5 - 15 vueltas).</li>
+                        </ul>
+                    </div>
+
+                    <div id="detail-secondary" class="hidden component-detail">
+                        <h4 class="text-lg font-bold text-indigo-600 mb-2">Bobina Secundaria</h4>
+                        <p class="text-sm text-slate-600 mb-4">Resonador de alta inductancia.</p>
+                        <ul class="text-sm space-y-2 text-slate-700">
+                            <li>• <strong>Vueltas:</strong> 800 - 1200 vueltas.</li>
+                            <li>• <strong>Alambre:</strong> Cobre esmaltado (AWG 22-28).</li>
+                            <li>• <strong>Relación Aspecto:</strong> 1:4 a 1:5 (Ancho:Alto).</li>
+                        </ul>
+                    </div>
+
+                    <div id="detail-toroid" class="hidden component-detail">
+                        <h4 class="text-lg font-bold text-indigo-600 mb-2">Toroide (Top Load)</h4>
+                        <p class="text-sm text-slate-600 mb-4">Capacitancia terminal a tierra.</p>
+                        <ul class="text-sm space-y-2 text-slate-700">
+                            <li>• <strong>Forma:</strong> Dónut de aluminio o tubo flexible.</li>
+                            <li>• <strong>Función:</strong> Acumular carga y prevenir descargas prematuras (corona).</li>
+                            <li>• <strong>Física:</strong> Determina la frecuencia final.</li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SECTION 3: PHYSICS -->
+            <section id="view-physics" class="hidden max-w-4xl mx-auto space-y-6">
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+                    <h2 class="text-2xl font-bold text-slate-800 mb-4">Física de la Resonancia</h2>
+                    <p class="text-slate-600 mb-4">
+                        La eficiencia de la bobina depende de que el circuito primario (LC1) y el secundario (LC2) oscilen a la misma frecuencia.
+                    </p>
+                    
+                    <div class="bg-slate-900 text-slate-50 p-4 rounded-lg font-mono text-center my-6">
+                        $$ f = \frac{1}{2\pi\sqrt{L \cdot C}} $$
+                    </div>
+
+                    <!-- Interactive Chart Container -->
+                    <div class="mb-6">
+                         <h3 class="text-sm font-bold text-slate-500 uppercase mb-2">Simulación de Respuesta en Frecuencia</h3>
+                         <div class="chart-container bg-slate-50 rounded-lg border border-slate-200 p-2">
+                            <canvas id="resonanceChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Interactive Controls -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 bg-slate-50 p-4 rounded-lg border border-slate-200">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 uppercase mb-2">Inductancia Primaria (L)</label>
+                            <input type="range" min="10" max="100" value="50" class="w-full h-2 bg-slate-300 rounded-lg appearance-none cursor-pointer accent-indigo-600" id="slider-l" oninput="updatePhysics()">
+                            <div class="flex justify-between text-xs text-slate-500 mt-1">
+                                <span>Baja</span>
+                                <span id="val-l" class="font-mono font-bold text-indigo-600">50 uH</span>
+                                <span>Alta</span>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 uppercase mb-2">Capacitancia Primaria (C)</label>
+                            <input type="range" min="1" max="50" value="25" class="w-full h-2 bg-slate-300 rounded-lg appearance-none cursor-pointer accent-indigo-600" id="slider-c" oninput="updatePhysics()">
+                             <div class="flex justify-between text-xs text-slate-500 mt-1">
+                                <span>Baja</span>
+                                <span id="val-c" class="font-mono font-bold text-indigo-600">25 nF</span>
+                                <span>Alta</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-4 p-4 bg-blue-50 border-l-4 border-blue-500 text-blue-800 text-sm">
+                        <span class="font-bold">Resultado:</span> La frecuencia de resonancia calculada es <span id="calc-freq" class="font-mono font-bold text-lg">142.35 kHz</span>. Para máxima eficiencia, la bobina secundaria debe construirse para resonar exactamente a este valor.
+                    </div>
+                </div>
+            </section>
+
+            <!-- SECTION 4: CONSTRUCTION -->
+            <section id="view-construction" class="hidden max-w-4xl mx-auto">
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 mb-6">
+                    <h2 class="text-2xl font-bold text-slate-800 mb-2">Guía de Ensamblaje y Construcción</h2>
+                    <p class="text-slate-600 text-sm">Protocolo paso a paso para la manufactura de un prototipo académico funcional.</p>
+                </div>
+
+                <div class="space-y-4">
+                    <!-- Step 1 -->
+                    <div class="bg-white border border-slate-200 rounded-lg overflow-hidden">
+                        <div class="bg-slate-50 p-4 border-b border-slate-200 flex justify-between items-center cursor-pointer" onclick="toggleStep('step1')">
+                            <h3 class="font-bold text-slate-700">Fase 1: La Bobina Secundaria</h3>
+                            <span class="text-indigo-600 font-bold">+</span>
+                        </div>
+                        <div id="step1" class="hidden p-6 bg-white">
+                            <ul class="list-disc list-inside space-y-2 text-slate-700 text-sm">
+                                <li><strong>El Tubo:</strong> Utilice PVC de 7.5cm a 10cm de diámetro. Debe estar limpio, seco y lijado.</li>
+                                <li><strong>El Bobinado:</strong> Enrolle alambre de cobre esmaltado (AWG 24-26) firmemente sin superponer vueltas. Se requieren aproximadamente 1000 vueltas.</li>
+                                <li><strong>Barnizado:</strong> Aplique 3-4 capas de barniz dieléctrico o poliuretano. Esto es crucial para evitar el efecto corona entre espiras.</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- Step 2 -->
+                    <div class="bg-white border border-slate-200 rounded-lg overflow-hidden">
+                        <div class="bg-slate-50 p-4 border-b border-slate-200 flex justify-between items-center cursor-pointer" onclick="toggleStep('step2')">
+                            <h3 class="font-bold text-slate-700">Fase 2: El Circuito Primario</h3>
+                            <span class="text-indigo-600 font-bold">+</span>
+                        </div>
+                        <div id="step2" class="hidden p-6 bg-white">
+                            <ul class="list-disc list-inside space-y-2 text-slate-700 text-sm">
+                                <li><strong>Geometría:</strong> Construya una espiral plana o cónica invertida utilizando tubo de cobre de refrigeración (1/4").</li>
+                                <li><strong>Soportes:</strong> Use soportes de plástico o acrílico para mantener una separación de 1cm entre vueltas.</li>
+                                <li><strong>Tap Ajustable:</strong> La conexión al primario debe ser mediante una pinza móvil. Esto permitirá cambiar la inductancia (L) para sintonizar la resonancia.</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- Step 3 -->
+                    <div class="bg-white border border-slate-200 rounded-lg overflow-hidden">
+                        <div class="bg-slate-50 p-4 border-b border-slate-200 flex justify-between items-center cursor-pointer" onclick="toggleStep('step3')">
+                            <h3 class="font-bold text-slate-700">Fase 3: Banco de Capacitores y Explosor</h3>
+                            <span class="text-indigo-600 font-bold">+</span>
+                        </div>
+                        <div id="step3" class="hidden p-6 bg-white">
+                            <ul class="list-disc list-inside space-y-2 text-slate-700 text-sm">
+                                <li><strong>Capacitores (MMC):</strong> Conecte series de capacitores de polipropileno para obtener el voltaje (ej. 20kV) y capacitancia requeridos. No use electrolíticos.</li>
+                                <li><strong>Explosor (Spark Gap):</strong> Construya un explosor "multi-gap" usando varios tubos de cobre cortos en serie dentro de un tubo de PVC con ventilador forzado. El aire fresco es vital para apagar el arco rápidamente ("quenching").</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- Step 4 -->
+                    <div class="bg-white border border-slate-200 rounded-lg overflow-hidden">
+                        <div class="bg-slate-50 p-4 border-b border-slate-200 flex justify-between items-center cursor-pointer" onclick="toggleStep('step4')">
+                            <h3 class="font-bold text-slate-700">Fase 4: Sintonización y Pruebas</h3>
+                            <span class="text-indigo-600 font-bold">+</span>
+                        </div>
+                        <div id="step4" class="hidden p-6 bg-white">
+                            <ul class="list-disc list-inside space-y-2 text-slate-700 text-sm">
+                                <li><strong>Conexión a Tierra:</strong> Conecte la base de la secundaria a una tierra física real (varilla enterrada). Nunca a la tierra del tomacorriente.</li>
+                                <li><strong>Sintonización:</strong> Encienda en intervalos cortos. Mueva la pinza del primario vuelta por vuelta hasta observar la mayor longitud de chispa en el toroide.</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+             <!-- SECTION 5: SAFETY -->
+             <section id="view-safety" class="hidden max-w-4xl mx-auto animate-fade-in">
+                <div class="bg-red-50 p-8 rounded-xl border border-red-200 text-center">
+                    <h2 class="text-3xl font-bold text-red-700 mb-4">Protocolos de Seguridad Críticos</h2>
+                    <p class="text-red-900 mb-8 max-w-2xl mx-auto">La operación de bobinas de Tesla implica voltajes letales. El incumplimiento de estas normas puede resultar en lesiones graves o muerte.</p>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 text-left">
+                        <div class="bg-white p-4 rounded shadow-sm border-l-4 border-red-500">
+                            <h3 class="font-bold text-red-700 mb-2">Distancia de Seguridad</h3>
+                            <p class="text-sm text-slate-600">Manténgase al menos a 3 metros de distancia durante la operación. El arco eléctrico puede saltar distancias inesperadas.</p>
+                        </div>
+                        <div class="bg-white p-4 rounded shadow-sm border-l-4 border-red-500">
+                            <h3 class="font-bold text-red-700 mb-2">Equipos Electrónicos</h3>
+                            <p class="text-sm text-slate-600">Aleje celulares, marcapasos y ordenadores. El pulso electromagnético (EMP) puede destruir semiconductores instantáneamente.</p>
+                        </div>
+                        <div class="bg-white p-4 rounded shadow-sm border-l-4 border-red-500">
+                            <h3 class="font-bold text-red-700 mb-2">Tierra RF</h3>
+                            <p class="text-sm text-slate-600">Jamás conecte la tierra del secundario a la red doméstica. Utilice una jabalina dedicada en tierra húmeda.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- Logic Script -->
+    <script>
+        // State Management
+        const state = {
+            currentView: 'overview',
+            components: {
+                hv: false,
+                cap: false,
+                sparkgap: false,
+                primary: false,
+                secondary: false,
+                toroid: false
+            },
+            physics: {
+                inductance: 50, // uH
+                capacitance: 25 // nF
+            }
+        };
+
+        // Navigation Function
+        function navTo(viewId) {
+            // Hide all sections
+            ['overview', 'anatomy', 'physics', 'construction', 'safety'].forEach(id => {
+                document.getElementById(`view-${id}`).classList.add('hidden');
+                document.getElementById(`nav-${id}`).classList.remove('active');
+                if(document.getElementById(`nav-${id}`).classList.contains('bg-slate-50')) {
+                    document.getElementById(`nav-${id}`).classList.remove('bg-slate-50'); 
+                }
+            });
+
+            // Show selected
+            document.getElementById(`view-${viewId}`).classList.remove('hidden');
+            
+            // Highlight Nav
+            const navBtn = document.getElementById(`nav-${viewId}`);
+            navBtn.classList.add('active');
+
+            // Update header state
+            state.currentView = viewId;
+            document.getElementById('system-status').innerText = viewId.charAt(0).toUpperCase() + viewId.slice(1);
+
+            // Special triggers
+            if (viewId === 'physics') {
+                updatePhysics(); // Refresh chart layout
+            }
+        }
+
+        function toggleMobileMenu() {
+            const menu = document.getElementById('mobile-menu');
+            menu.classList.toggle('hidden');
+        }
+
+        // Component Selection Logic (Anatomy)
+        function selectComponent(compId) {
+            // Reset UI highlights
+            document.querySelectorAll('.part-toroid, .part-secondary, .part-primary-coil, .component-box').forEach(el => {
+                el.classList.remove('active');
+            });
+            
+            // Highlight graphical element
+            // Simple mapping logic
+            if(compId === 'toroid') document.querySelector('.part-toroid').classList.add('active');
+            if(compId === 'secondary') document.querySelector('.part-secondary').classList.add('active');
+            if(compId === 'primary') document.querySelector('.part-primary-coil').classList.add('active');
+            
+            // Hide all details
+            document.querySelectorAll('.component-detail').forEach(el => el.classList.add('hidden'));
+            document.getElementById('detail-content').classList.add('hidden');
+            
+            // Show specific detail
+            const detailEl = document.getElementById(`detail-${compId}`);
+            if(detailEl) {
+                detailEl.classList.remove('hidden');
+            }
+        }
+
+        // Accordion for Construction
+        function toggleStep(stepId) {
+            const el = document.getElementById(stepId);
+            el.classList.toggle('hidden');
+        }
+
+        // Physics & Chart Logic
+        let resonanceChart = null;
+
+        function initChart() {
+            const ctx = document.getElementById('resonanceChart').getContext('2d');
+            
+            resonanceChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: [], // Frequencies
+                    datasets: [{
+                        label: 'Voltaje de Salida (Resonancia)',
+                        data: [],
+                        borderColor: '#4f46e5',
+                        backgroundColor: 'rgba(79, 70, 229, 0.1)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.4,
+                        pointRadius: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false,
+                        }
+                    },
+                    scales: {
+                        x: {
+                            title: { display: true, text: 'Frecuencia (kHz)' },
+                            grid: { display: false }
+                        },
+                        y: {
+                            display: false,
+                            title: { display: true, text: 'Amplitud (V)' }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updatePhysics() {
+            // Get values
+            const l = parseInt(document.getElementById('slider-l').value); // uH
+            const c = parseInt(document.getElementById('slider-c').value); // nF
+
+            // Update Labels
+            document.getElementById('val-l').innerText = l + ' uH';
+            document.getElementById('val-c').innerText = c + ' nF';
+
+            // Calculate Frequency: f = 1 / (2 * pi * sqrt(L * C))
+            // L in Henrys (uH * 10^-6), C in Farads (nF * 10^-9)
+            // f will be in Hz
+            const L_val = l * 1e-6;
+            const C_val = c * 1e-9;
+            const freqHz = 1 / (2 * Math.PI * Math.sqrt(L_val * C_val));
+            const freqKHz = freqHz / 1000;
+
+            document.getElementById('calc-freq').innerText = freqKHz.toFixed(2) + ' kHz';
+
+            // Update Chart Data (Create a Bell Curve around the resonant freq)
+            updateChartData(freqKHz);
+        }
+
+        function updateChartData(centerFreq) {
+            if (!resonanceChart) initChart();
+
+            const labels = [];
+            const data = [];
+            const range = 50; // +/- 50 kHz range display
+            const start = Math.max(0, centerFreq - range);
+            const end = centerFreq + range;
+            const step = (end - start) / 50; // 50 points
+
+            for (let f = start; f <= end; f += step) {
+                labels.push(f.toFixed(0));
+                
+                // Gaussian/Lorentzian function for resonance curve simulation
+                // A / ((f - f0)^2 + (width)^2)
+                const diff = f - centerFreq;
+                const amplitude = 1000 / (diff * diff + 20); 
+                
+                data.push(amplitude);
+            }
+
+            resonanceChart.data.labels = labels;
+            resonanceChart.data.datasets[0].data = data;
+            resonanceChart.update();
+        }
+
+        // Initialize on Load
+        window.addEventListener('load', () => {
+            initChart();
+            updatePhysics();
+            
+            // Spark Animation Loop trigger
+            setInterval(() => {
+                if(state.currentView === 'anatomy') {
+                    const spark = document.getElementById('visual-spark');
+                    // Random trigger logic
+                    if(Math.random() > 0.7) {
+                        spark.classList.add('animate-spark');
+                        setTimeout(() => spark.classList.remove('animate-spark'), 200);
+                    }
+                }
+            }, 1000);
+        });
+
+    </script>
+</body>
+</html>
